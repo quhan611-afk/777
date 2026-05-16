@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>小丑牌 Web V1.0.0</title>
+<style>
+  :root {
+    --color-table: #2d5a3d;
+    --color-accent: #e8682a;
+    --color-discard: #a83232;
+    --color-gold: #d4a017;
+    --color-card-red: #d33f3f;
+    --color-card-bg: #fbfaf7;
+    --color-score: #5dd67a;
+    --radius-card: 12px;
+    --radius-btn: 999px;
+    --ease-card: 200ms ease;
+    --font-mono: "SF Mono", "JetBrains Mono", "Fira Code", monospace;
+    --font-body: "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font-body);
+    background: #1a1a1a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    overflow: hidden;
+  }
+
+  .game-container {
+    width: 1080px;
+    height: 640px;
+    background: var(--color-table);
+    border-radius: 16px;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 12px 48px rgba(0,0,0,.5);
+    position: relative;
+    overflow: hidden;
+    background-image:
+      radial-gradient(ellipse at 50% 100%, rgba(0,0,0,.25) 0%, transparent 70%),
+      repeating-linear-gradient(45deg, transparent, transparent 20px, rgba(255,255,255,.012) 20px, rgba(255,255,255,.012) 21px);
+  }
+
+  /* ===== HUD ===== */
+  .hud {
+    display: flex;
+    align-items: center;
+    padding: 0 24px;
+    height: 64px;
+    background: rgba(0,0,0,.35);
+    backdrop-filter: blur(4px);
+    border-bottom: 1px solid rgba(255,255,255,.08);
+    flex-shrink: 0;
+  }
+  .hud-item {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-right: 1px solid rgba(255,255,255,.1);
+    padding: 0 8px;
+  }
+  .hud-item:last-child { border-right: none; }
+  .hud-label {
+    font-size: 10px;
+    color: rgba(255,255,255,.55);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    font-weight: 600;
+  }
+  .hud-value {
+    font-family: var(--font-mono);
+    font-size: 22px;
+    font-weight: 700;
+    color: #fff;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+  .hud-value.target { color: var(--color-gold); }
+  .hud-value.score { color: var(--color-score); }
+  .hud-value.plays { color: var(--color-accent); }
+  .hud-value.discards { color: #e06060; }
+
+  /* ===== Play Zone ===== */
+  .play-zone {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,0,0,.15);
+    border-bottom: 1px solid rgba(255,255,255,.06);
+    position: relative;
+    gap: 10px;
+    min-height: 0;
+  }
+  .hand-type-badge {
+    background: rgba(232,104,42,.85);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    padding: 5px 18px;
+    border-radius: 999px;
+    letter-spacing: .5px;
+    box-shadow: 0 2px 8px rgba(232,104,42,.4);
+    transition: opacity var(--ease-card);
+  }
+  .hand-type-badge.hidden { opacity: 0; visibility: hidden; }
+  .play-cards {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    min-height: 96px;
+  }
+  .play-placeholder {
+    width: 88px;
+    height: 128px;
+    border-radius: var(--radius-card);
+    border: 2px dashed rgba(255,255,255,.18);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgba(255,255,255,.25);
+    font-size: 24px;
+  }
+  .zone-hint {
+    font-size: 12px;
+    color: rgba(255,255,255,.35);
+    letter-spacing: .5px;
+  }
+
+  /* ===== Hand Zone ===== */
+  .hand-zone {
+    padding: 16px 24px 12px;
+    background: rgba(0,0,0,.2);
+    border-top: 1px solid rgba(255,255,255,.06);
+    flex-shrink: 0;
+  }
+  .hand-zone-label {
+    font-size: 10px;
+    color: rgba(255,255,255,.4);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .hand-cards {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+  }
+
+  /* ===== Action Bar ===== */
+  .action-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    justify-content: center;
+    padding: 14px 24px;
+    background: rgba(0,0,0,.3);
+    border-top: 1px solid rgba(255,255,255,.06);
+    flex-shrink: 0;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: none;
+    border-radius: var(--radius-btn);
+    font-family: var(--font-body);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 10px 26px;
+    transition: transform 150ms ease, box-shadow 150ms ease, opacity 150ms ease;
+    letter-spacing: .3px;
+  }
+  .btn:hover { transform: translateY(-2px); }
+  .btn:active { transform: translateY(0); }
+  .btn:disabled {
+    opacity: .4;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none !important;
+  }
+  .btn-play {
+    background: var(--color-accent);
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(232,104,42,.45);
+  }
+  .btn-play:hover:not(:disabled) { box-shadow: 0 6px 18px rgba(232,104,42,.6); }
+  .btn-discard {
+    background: var(--color-discard);
+    color: #fff;
+    box-shadow: 0 4px 14px rgba(168,50,50,.4);
+  }
+  .btn-discard:hover:not(:disabled) { box-shadow: 0 6px 18px rgba(168,50,50,.55); }
+  .btn-restart {
+    background: transparent;
+    color: rgba(255,255,255,.7);
+    border: 1.5px solid rgba(255,255,255,.3);
+  }
+  .btn-restart:hover { border-color: rgba(255,255,255,.6); color: #fff; }
+
+  /* ===== Scoring feedback ===== */
+  .scoring-pop {
+    position: absolute;
+    font-family: var(--font-mono);
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--color-gold);
+    pointer-events: none;
+    animation: popUp 1.2s ease-out forwards;
+    text-shadow: 0 2px 8px rgba(0,0,0,.5);
+    z-index: 50;
+  }
+  @keyframes popUp {
+    0% { opacity: 1; transform: translateY(0) scale(1); }
+    100% { opacity: 0; transform: translateY(-60px) scale(1.3); }
+  }
+
+  /* ===== Poker Card ===== */
+  .poker-card {
+    width: 88px;
+    height: 128px;
+    background: var(--color-card-bg);
+    border-radius: var(--radius-card);
+    position: relative;
+    box-shadow: 0 2px 8px rgba(0,0,0,.18), 0 0 0 1px rgba(0,0,0,.08);
+    transition: transform var(--ease-card), box-shadow var(--ease-card), opacity var(--ease-card);
+    cursor: pointer;
+    user-select: none;
+    flex-shrink: 0;
+  }
+  .poker-card:hover:not(.card-disabled) {
+    transform: translateY(-4px);
+    box-shadow: 0 6px 16px rgba(0,0,0,.22);
+  }
+  .poker-card.card-selected {
+    transform: translateY(-12px);
+    box-shadow: 0 0 0 2.5px var(--color-accent), 0 8px 20px rgba(232,104,42,.35);
+  }
+  .poker-card.card-disabled {
+    opacity: .4;
+    cursor: not-allowed;
+  }
+  .poker-card .corner {
+    position: absolute;
+    line-height: 1;
+    font-weight: 700;
+  }
+  .poker-card .corner.tl { top: 6px; left: 8px; }
+  .poker-card .corner.br { bottom: 6px; right: 8px; transform: rotate(180deg); }
+  .poker-card .corner .rank { font-size: 16px; display: block; }
+  .poker-card .corner .suit { font-size: 13px; display: block; }
+  .poker-card .center-suit {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: 48px;
+    line-height: 1;
+  }
+  .red-card .corner, .red-card .center-suit { color: var(--color-card-red); }
+  .black-card .corner, .black-card .center-suit { color: #1a1a1a; }
+
+  /* ===== Modal Overlay ===== */
+  .modal-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(0,0,0,.75);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    backdrop-filter: blur(4px);
+  }
+  .modal-overlay.hidden { display: none; }
+  .modal-box {
+    text-align: center;
+    padding: 40px 56px;
+    border-radius: var(--radius-card);
+    color: #fff;
+  }
+  .modal-box.win {
+    background: #0d0d0d;
+    border: 3px solid var(--color-gold);
+  }
+  .modal-box.lose {
+    background: #0d0d0d;
+    border: 3px solid var(--color-discard);
+  }
+  .modal-title {
+    font-size: 28px;
+    font-weight: 700;
+    margin-bottom: 12px;
+  }
+  .modal-box.win .modal-title { color: var(--color-gold); }
+  .modal-box.lose .modal-title { color: var(--color-discard); }
+  .modal-body {
+    font-size: 14px;
+    color: rgba(255,255,255,.7);
+    margin-bottom: 24px;
+  }
+  .modal-btn {
+    display: inline-flex;
+    align-items: center;
+    padding: 12px 36px;
+    border-radius: var(--radius-btn);
+    font-family: var(--font-body);
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    border: none;
+    color: #fff;
+    background: var(--color-accent);
+    transition: transform 150ms ease, box-shadow 150ms ease;
+  }
+  .modal-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(232,104,42,.6);
+  }
+</style>
+</head>
+<body>
+
+<div class="game-container" id="game">
+  <!-- HUD -->
+  <div class="hud">
+    <div class="hud-item">
+      <div class="hud-label">目标分</div>
+      <div class="hud-value target" id="hud-target">300</div>
+    </div>
+    <div class="hud-item">
+      <div class="hud-label">当前分</div>
+      <div class="hud-value score" id="hud-score">0</div>
+    </div>
+    <div class="hud-item">
+      <div class="hud-label">剩余出牌</div>
+      <div class="hud-value plays" id="hud-plays">4</div>
+    </div>
+    <div class="hud-item">
+      <div class="hud-label">剩余弃牌</div>
+      <div class="hud-value discards" id="hud-discards">3</div>
+    </div>
+  </div>
+
+  <!-- Play Zone -->
+  <div class="play-zone" id="play-zone">
+    <div class="hand-type-badge hidden" id="hand-type-badge">高牌</div>
+    <div class="play-cards" id="play-cards-preview">
+      <div class="play-placeholder">?</div>
+      <div class="play-placeholder">?</div>
+      <div class="play-placeholder">?</div>
+      <div class="play-placeholder">?</div>
+      <div class="play-placeholder">?</div>
+    </div>
+    <div class="zone-hint">选中 1–5 张牌后点击「出牌」</div>
+  </div>
+
+  <!-- Hand Zone -->
+  <div class="hand-zone">
+    <div class="hand-zone-label" id="hand-label">手牌 · 8 张</div>
+    <div class="hand-cards" id="hand-cards"></div>
+  </div>
+
+  <!-- Action Bar -->
+  <div class="action-bar">
+    <button class="btn btn-play" id="btn-play" disabled>出牌</button>
+    <button class="btn btn-discard" id="btn-discard" disabled>弃牌</button>
+    <button class="btn btn-restart" id="btn-restart">重新开始</button>
+  </div>
+
+  <!-- Modal -->
+  <div class="modal-overlay hidden" id="modal-overlay">
+    <div class="modal-box" id="modal-box">
+      <div class="modal-title" id="modal-title"></div>
+      <div class="modal-body" id="modal-body"></div>
+      <button class="modal-btn" id="modal-btn">重新开始</button>
+    </div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* ========== CONSTANTS ========== */
+const SUITS = ["♥", "♦", "♣", "♠"];
+const RANKS = ["A","2","3","4","5","6","7","8","9","10","J","Q","K"];
+const TARGET_SCORE = 300;
+const MAX_HAND = 8;
+const MAX_SELECT = 5;
+const MAX_PLAYS = 4;
+const MAX_DISCARDS = 3;
+
+/* ========== HAND TYPE DEFINITIONS (priority order) ========== */
+const HAND_TYPES = [
+  { name: "皇家同花顺", base: 100, mult: 8, id: "royal_flush" },
+  { name: "同花顺",     base: 100, mult: 8, id: "straight_flush" },
+  { name: "四条",       base: 60,  mult: 7, id: "four_of_a_kind" },
+  { name: "葫芦",       base: 40,  mult: 4, id: "full_house" },
+  { name: "同花",       base: 35,  mult: 4, id: "flush" },
+  { name: "顺子",       base: 30,  mult: 4, id: "straight" },
+  { name: "三条",       base: 30,  mult: 3, id: "three_of_a_kind" },
+  { name: "两对",       base: 20,  mult: 2, id: "two_pair" },
+  { name: "对子",       base: 10,  mult: 2, id: "pair" },
+  { name: "高牌",       base: 5,   mult: 1, id: "high_card" },
+];
+
+/* ========== RANK UTILS ========== */
+const RANK_ORDER = { "2":2,"3":3,"4":4,"5":5,"6":6,"7":7,"8":8,"9":9,"10":10,"J":11,"Q":12,"K":13,"A":14 };
+
+function rankValue(rank) {
+  if (rank === "A") return 11;
+  if (rank === "K" || rank === "Q" || rank === "J") return 10;
+  return parseInt(rank, 10);
+}
+
+/* ========== DECK ========== */
+function createDeck() {
+  const deck = [];
+  for (const suit of SUITS) {
+    for (const rank of RANKS) {
+      deck.push({ suit, rank, value: rankValue(rank) });
+    }
+  }
+  return deck;
+}
+
+function shuffle(deck) {
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+
+/* ========== GAME STATE ========== */
+let state = {};
+
+function initState() {
+  state = {
+    deck: shuffle(createDeck()),
+    hand: [],
+    selected: new Set(), // indices into hand
+    score: 0,
+    target: TARGET_SCORE,
+    handsLeft: MAX_PLAYS,
+    discardsLeft: MAX_DISCARDS,
+    gameStatus: "playing", // playing | win | lose
+  };
+  // Deal initial hand
+  state.hand = state.deck.splice(0, MAX_HAND);
+}
+
+/* ========== HAND EVALUATION ========== */
+function evaluateHand(cards) {
+  if (cards.length === 0) return null;
+
+  const suits = cards.map(c => c.suit);
+  const ranks = cards.map(c => c.rank);
+  const values = cards.map(c => RANK_ORDER[c.rank]).sort((a, b) => a - b);
+
+  const isFlush = new Set(suits).size === 1;
+
+  // Count rank occurrences
+  const counts = {};
+  for (const r of ranks) {
+    counts[r] = (counts[r] || 0) + 1;
+  }
+  const freq = Object.values(counts).sort((a, b) => b - a); // e.g. [4,1] for four of a kind
+
+  // Check straight
+  function isStraight(sortedVals) {
+    if (sortedVals.length < 5) return false;
+    // Normal straight
+    let straight = true;
+    for (let i = 1; i < sortedVals.length; i++) {
+      if (sortedVals[i] !== sortedVals[i - 1] + 1) { straight = false; break; }
+    }
+    if (straight) return true;
+    // Ace-low straight: A-2-3-4-5
+    const aceLow = [2, 3, 4, 5, 14];
+    if (sortedVals.length === 5) {
+      return aceLow.every(v => sortedVals.includes(v));
+    }
+    return false;
+  }
+
+  const straight = isStraight(values) && cards.length === 5;
+  const royal = straight && isFlush &&
+    ranks.includes("A") && ranks.includes("K") && ranks.includes("Q") &&
+    ranks.includes("J") && ranks.includes("10");
+
+  // Match from highest to lowest
+  if (royal && cards.length === 5) return HAND_TYPES.find(h => h.id === "royal_flush");
+  if (straight && isFlush && cards.length === 5) return HAND_TYPES.find(h => h.id === "straight_flush");
+  if (freq[0] >= 4) return HAND_TYPES.find(h => h.id === "four_of_a_kind");
+  if (freq[0] === 3 && freq[1] >= 2) return HAND_TYPES.find(h => h.id === "full_house");
+  if (isFlush && cards.length === 5) return HAND_TYPES.find(h => h.id === "flush");
+  if (straight) return HAND_TYPES.find(h => h.id === "straight");
+  if (freq[0] === 3) return HAND_TYPES.find(h => h.id === "three_of_a_kind");
+  if (freq[0] === 2 && freq[1] >= 2) return HAND_TYPES.find(h => h.id === "two_pair");
+  if (freq[0] === 2) return HAND_TYPES.find(h => h.id === "pair");
+  return HAND_TYPES.find(h => h.id === "high_card");
+}
+
+/* ========== SCORING ========== */
+function calculateScore(cards, handType) {
+  const chipSum = cards.reduce((sum, c) => sum + c.value, 0);
+  return (handType.base + chipSum) * handType.mult;
+}
+
+/* ========== DOM REFS ========== */
+const $ = (sel) => document.querySelector(sel);
+
+const hudTarget = $("#hud-target");
+const hudScore = $("#hud-score");
+const hudPlays = $("#hud-plays");
+const hudDiscards = $("#hud-discards");
+const handCardsEl = $("#hand-cards");
+const playCardsPreview = $("#play-cards-preview");
+const handTypeBadge = $("#hand-type-badge");
+const handLabel = $("#hand-label");
+const btnPlay = $("#btn-play");
+const btnDiscard = $("#btn-discard");
+const btnRestart = $("#btn-restart");
+const modalOverlay = $("#modal-overlay");
+const modalBox = $("#modal-box");
+const modalTitle = $("#modal-title");
+const modalBody = $("#modal-body");
+const modalBtn = $("#modal-btn");
+const playZone = $("#play-zone");
+
+/* ========== RENDER ========== */
+function cardColorClass(card) {
+  return (card.suit === "♥" || card.suit === "♦") ? "red-card" : "black-card";
+}
+
+function createCardEl(card, index, inHand) {
+  const el = document.createElement("div");
+  el.className = "poker-card " + cardColorClass(card);
+
+  if (inHand && state.selected.has(index)) {
+    el.classList.add("card-selected");
+  }
+
+  const cornerTL = document.createElement("div");
+  cornerTL.className = "corner tl";
+  cornerTL.innerHTML = `<span class="rank">${card.rank}</span><span class="suit">${card.suit}</span>`;
+
+  const center = document.createElement("div");
+  center.className = "center-suit";
+  center.textContent = card.suit;
+
+  const cornerBR = document.createElement("div");
+  cornerBR.className = "corner br";
+  cornerBR.innerHTML = `<span class="rank">${card.rank}</span><span class="suit">${card.suit}</span>`;
+
+  el.appendChild(cornerTL);
+  el.appendChild(center);
+  el.appendChild(cornerBR);
+
+  if (inHand && state.gameStatus === "playing") {
+    el.addEventListener("click", () => toggleCard(index));
+  } else if (state.gameStatus !== "playing") {
+    el.classList.add("card-disabled");
+  }
+
+  return el;
+}
+
+function renderHand() {
+  handCardsEl.innerHTML = "";
+  state.hand.forEach((card, i) => {
+    handCardsEl.appendChild(createCardEl(card, i, true));
+  });
+  handLabel.textContent = `手牌 · ${state.hand.length} 张`;
+
+  // Update preview zone
+  renderPlayPreview();
+}
+
+function renderPlayPreview() {
+  playCardsPreview.innerHTML = "";
+  const selectedCards = getSelectedCards();
+
+  for (const card of selectedCards) {
+    const el = createCardEl(card, -1, false);
+    playCardsPreview.appendChild(el);
+  }
+
+  // Placeholders for remaining slots
+  const remaining = MAX_SELECT - selectedCards.length;
+  for (let i = 0; i < remaining; i++) {
+    const ph = document.createElement("div");
+    ph.className = "play-placeholder";
+    ph.textContent = "+";
+    playCardsPreview.appendChild(ph);
+  }
+
+  // Update hand type badge
+  if (selectedCards.length > 0) {
+    const ht = evaluateHand(selectedCards);
+    if (ht) {
+      const score = calculateScore(selectedCards, ht);
+      handTypeBadge.textContent = `${ht.name}  +${score} 分`;
+      handTypeBadge.classList.remove("hidden");
+    } else {
+      handTypeBadge.classList.add("hidden");
+    }
+  } else {
+    handTypeBadge.classList.add("hidden");
+  }
+}
+
+function renderHUD() {
+  hudTarget.textContent = state.target;
+  hudScore.textContent = state.score;
+  hudPlays.textContent = state.handsLeft;
+  hudDiscards.textContent = state.discardsLeft;
+}
+
+function renderButtons() {
+  const hasSelected = state.selected.size > 0;
+  const isPlaying = state.gameStatus === "playing";
+
+  btnPlay.disabled = !isPlaying || !hasSelected || state.handsLeft <= 0;
+  btnDiscard.disabled = !isPlaying || !hasSelected || state.discardsLeft <= 0;
+}
+
+function renderAll() {
+  renderHUD();
+  renderHand();
+  renderButtons();
+}
+
+/* ========== ACTIONS ========== */
+function getSelectedCards() {
+  return Array.from(state.selected)
+    .sort((a, b) => a - b)
+    .map(i => state.hand[i]);
+}
+
+function toggleCard(index) {
+  if (state.gameStatus !== "playing") return;
+  if (state.selected.has(index)) {
+    state.selected.delete(index);
+  } else {
+    if (state.selected.size >= MAX_SELECT) return;
+    state.selected.add(index);
+  }
+  renderAll();
+}
+
+function drawCards(count) {
+  return state.deck.splice(0, count);
+}
+
+function fillHand() {
+  const needed = MAX_HAND - state.hand.length;
+  if (needed > 0) {
+    const drawn = drawCards(needed);
+    state.hand.push(...drawn);
+  }
+}
+
+function showScoringPop(x, y, score) {
+  const pop = document.createElement("div");
+  pop.className = "scoring-pop";
+  pop.textContent = `+${score}`;
+  pop.style.left = x + "px";
+  pop.style.top = y + "px";
+  playZone.appendChild(pop);
+  pop.addEventListener("animationend", () => pop.remove());
+}
+
+function playHand() {
+  if (state.gameStatus !== "playing") return;
+  if (state.selected.size === 0) return;
+  if (state.handsLeft <= 0) return;
+
+  const selectedCards = getSelectedCards();
+  const handType = evaluateHand(selectedCards);
+  const points = calculateScore(selectedCards, handType);
+
+  state.score += points;
+  state.handsLeft--;
+
+  // Remove selected cards from hand
+  const indices = Array.from(state.selected).sort((a, b) => b - a);
+  for (const i of indices) {
+    state.hand.splice(i, 1);
+  }
+  state.selected.clear();
+
+  // Fill hand
+  fillHand();
+
+  // Show pop
+  showScoringPop(540, 200, points);
+
+  renderAll();
+
+  // Check win/lose
+  checkGameEnd();
+}
+
+function discardHand() {
+  if (state.gameStatus !== "playing") return;
+  if (state.selected.size === 0) return;
+  if (state.discardsLeft <= 0) return;
+
+  state.discardsLeft--;
+
+  // Remove selected cards
+  const indices = Array.from(state.selected).sort((a, b) => b - a);
+  for (const i of indices) {
+    state.hand.splice(i, 1);
+  }
+  state.selected.clear();
+
+  // Fill hand
+  fillHand();
+
+  renderAll();
+
+  // Check if we're stuck (no more plays possible)
+  checkGameEnd();
+}
+
+function checkGameEnd() {
+  if (state.gameStatus !== "playing") return;
+
+  if (state.score >= state.target) {
+    state.gameStatus = "win";
+    showModal("win");
+  } else if (state.handsLeft <= 0) {
+    state.gameStatus = "lose";
+    showModal("lose");
+  } else if (state.deck.length === 0 && state.hand.length === 0) {
+    // No cards left to play
+    if (state.score < state.target) {
+      state.gameStatus = "lose";
+      showModal("lose");
+    }
+  }
+}
+
+function showModal(type) {
+  modalOverlay.classList.remove("hidden");
+  modalBox.className = "modal-box " + type;
+  if (type === "win") {
+    modalTitle.textContent = "Beat the Blind!";
+    modalBody.textContent = `最终得分：${state.score} 分 — 目标达成！`;
+    modalBtn.textContent = "再来一局";
+  } else {
+    modalTitle.textContent = "游戏结束";
+    modalBody.textContent = `最终得分：${state.score} 分 / 目标 ${state.target} 分 — 继续加油！`;
+    modalBtn.textContent = "重新开始";
+  }
+  renderAll();
+}
+
+function hideModal() {
+  modalOverlay.classList.add("hidden");
+}
+
+function restartGame() {
+  hideModal();
+  initState();
+  renderAll();
+}
+
+/* ========== EVENT BINDINGS ========== */
+btnPlay.addEventListener("click", playHand);
+btnDiscard.addEventListener("click", discardHand);
+btnRestart.addEventListener("click", restartGame);
+modalBtn.addEventListener("click", restartGame);
+
+/* ========== INIT ========== */
+initState();
+renderAll();
+</script>
+
+</body>
+</html>
