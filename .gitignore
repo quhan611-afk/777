@@ -24,6 +24,9 @@ dist/
 *.swo
 *~
 
+# Claude local settings (may contain tokens)
+.claude/settings.local.json
+
 # Thumbnails
 Thumbs.db
 ehthumbs.db

@@ -1,6 +1,6 @@
 # 小丑牌 Web
 
-基于 HTML/CSS/JS 的 Balatro 风格扑克牌型游戏，单文件运行，无需构建工具。
+Balatro 风格扑克牌型游戏，Vue 3 + Vite 构建，支持自适应缩放。
 
 ## 玩法简介
 
@@ -9,31 +9,38 @@
 - 也可弃牌换牌（每局限 3 次弃牌、4 次出牌）
 - 累计达到 300 分即获胜，出牌次数耗尽未达标则失败
 - 操作栏会实时提示当前选牌的最优牌型和预估得分
+- 窗口任意缩放，游戏等比适配无黑边
 
 ## 快速开始
 
-直接用浏览器打开 `index.html` 即可开始游戏，无需安装任何依赖。
-
 ```bash
-open index.html
+cd app
+npm install
+npm run dev
 ```
 
-## 运行测试
-
-需要 Node.js 环境：
+## 生产构建
 
 ```bash
-node test_engine.js
+cd app
+npm run build    # 输出到 app/dist/
+```
+
+## 运行旧版测试
+
+```bash
+node legacy/test_engine.js
 ```
 
 ## 项目结构
 
 ```
-├── index.html        # 游戏主文件（HTML + CSS + JS）
-├── test_engine.js    # 核心逻辑单元测试（44 项）
-├── PRD.html          # 产品需求文档
-├── DESIGN.html       # 视觉设计规范
-├── QA_REPORT.md      # 验收测试报告
-├── agents/           # AI 协作角色定义
-└── slash/            # Slash 命令定义
+├── app/                  # Vue 3 游戏项目（主版本）
+│   ├── src/components/   # 7 个 Vue 组件
+│   ├── src/composables/  # 核心游戏逻辑
+│   └── src/style.css     # 全局样式
+├── legacy/               # 旧版单文件游戏（参考）
+├── docs/                 # 产品/设计/测试文档
+├── .claude/              # AI 协作配置
+└── .github/              # CI/CD 配置
 ```
